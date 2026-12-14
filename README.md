@@ -1,14 +1,14 @@
-# Mechabellum Prototype
+# Ashen Hallow · Early prototype
 
-A browser-based fantasy autobattler prototype inspired by the positional strategy loop of Mechabellum. The project focuses on fast iteration around prep, placement, unit upgrades, buildings, AI-driven enemy waves, and short deployment-to-battle feedback loops.
+[**Play Ashen Hallow**](https://0xaell.github.io/Ashen-Hallow/) · [Current source](https://github.com/0xAell/Ashen-Hallow) · [Try the original prototype](https://mechabellum-prototype.web.app)
 
-Live demo: https://mechabellum-prototype.web.app
+Before Ashen Hallow had its eclipse, there was a smaller question. If the troops you placed last round stay on the field, where should the next recruit go?
 
-## Overview
+This independent browser experiment took inspiration from *Mechabellum*. Set up a formation, let the fight play out, then spend the next round’s income on reinforcements, upgrades or buildings. [Ashen Hallow](https://github.com/0xAell/Ashen-Hallow) developed that idea into a campaign with veterans and shareable challenges.
 
-The prototype is built as a lightweight TypeScript + Vite app and deployed on Firebase Hosting. It is designed to stay easy to iterate on while still supporting a playable loop with unit unlocks, placement persistence, AI showcase flows, battle simulation, audio, and version snapshots.
+## Inside the prototype
 
-Current tracked gameplay version: `0.0.41`
+The [change log](CHANGELOG.md) follows the experiment through `0.0.41`. The TypeScript simulation can run without a browser, so a change to enemy placement or a building rule can be checked separately from the presentation.
 
 ## Features
 
@@ -21,28 +21,12 @@ Current tracked gameplay version: `0.0.41`
 - Versioned snapshots and changelog tracking for prototype evolution
 - Firebase-ready hosting pipeline for static deployment
 
-## Tech Stack
+## Run locally
 
-- TypeScript
-- Vite
-- Firebase Hosting
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 20+ recommended
-- npm
-
-### Install
+Use Node.js 22.12 or newer and npm.
 
 ```bash
-npm install
-```
-
-### Run locally
-
-```bash
+npm ci
 npm run dev
 ```
 
@@ -54,7 +38,7 @@ npm run build
 
 ## Regression Tests
 
-Run the production build plus the deterministic gameplay regression suite:
+Build the project and run the deterministic gameplay checks.
 
 ```bash
 npm test
@@ -64,7 +48,7 @@ This covers the enemy mirror-avoidance flow, AI loan opening behavior, building 
 
 ## Simulation Scripts
 
-The repository also includes headless simulation helpers for balancing and AI checks:
+Run a match or let two computer players face each other.
 
 ```bash
 npm run sim
@@ -81,13 +65,7 @@ npx firebase login
 npx firebase deploy --only hosting --project mechabellum-prototype
 ```
 
-Primary hosted URL:
-
-- https://mechabellum-prototype.web.app
-
-Secondary Firebase domain:
-
-- https://mechabellum-prototype.firebaseapp.com
+The original Firebase deployment keeps its project ID on [web.app](https://mechabellum-prototype.web.app) and [firebaseapp.com](https://mechabellum-prototype.firebaseapp.com).
 
 ## Project Structure
 
@@ -96,9 +74,3 @@ Secondary Firebase domain:
 - `scripts/` build and simulation utilities
 - `study/` reference material and research notes
 - `hosting/` generated Firebase deploy output
-
-## Notes
-
-- `study/` is reference material only and is not part of the runtime app.
-- `hosting/` is generated output and should be rebuilt rather than edited manually.
-- Prototype change history is tracked in [`CHANGELOG.md`](./CHANGELOG.md).
