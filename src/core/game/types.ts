@@ -144,6 +144,7 @@ export interface MatchResult {
 }
 
 export interface GameState {
+  roundFilm?: import('./roundFilm').RoundFilm;
   phase: GamePhase;
   turn: number;
   gold: number;

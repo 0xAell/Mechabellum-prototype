@@ -4,6 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "replay:jillclimb": "node tools/jillclimb/replay.mjs",
+    "test:jillclimb": "node tools/jillclimb/replay.mjs --film",
     "dev": "vite --host 127.0.0.1",
     "build": "tsc && vite build",
     "build:hosting": "npm run build && node scripts/prepareHosting.js",
