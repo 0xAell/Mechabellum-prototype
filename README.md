@@ -48,6 +48,8 @@ This covers the enemy mirror-avoidance flow, AI loan opening behavior, building 
 
 ## Simulation Scripts
 
+[Jillclimb replay · First-round formations](tools/jillclimb/README.md)
+
 Run a match or let two computer players face each other.
 
 ```bash
