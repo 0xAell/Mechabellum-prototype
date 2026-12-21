@@ -2,7 +2,9 @@
 
 Compare one knight with a goblin squad at six legal anchors under three seeds. Run each of the 36 formations twice using the native reducer. The Ready button and automatic start must agree on enemy composition, time, winner and both remaining health values.
 
-The simulator compiles into a temporary CommonJS directory for each run. The tracked `.sim-dist/package.json` also provides a CommonJS boundary for the existing simulation commands. No web game logic, hosting files or rules change.
+The simulator compiles into a temporary CommonJS directory for each run. The tracked `.sim-dist/package.json` also provides a CommonJS boundary for the existing simulation commands. The game captures at most four troop snapshots for its intermission panel. The final snapshot comes from combat before deployments reset. Buildings are excluded. The first and peak loss cues use actual troop HP lost per step, including units removed at zero health. An earlier tie wins. One frame can carry more than one cue.
+
+Run `npm run test:jillclimb` to compare those cues with independent per-side HP totals across all 36 first-round formations. These specific samples have no buildings, healing or reinforcements. Each restored branch also chooses the worst moment for the player's side alone. The gameplay scenarios cover reinforcements separately. No hosting changes are required.
 
 ## Run the check
 

@@ -1,3 +1,4 @@
+import { openFilm, cutFrame, closeFilm, moments } from '../src/core/game/roundFilm';
 import { GAME_CONFIG } from '../src/core/config/gameConfig';
 import { createBuilding, getBuildingBlueprint } from '../src/core/game/buildingCatalog';
 import { spawnEnemyUnits } from '../src/core/game/enemySpawner';
@@ -394,6 +395,27 @@ runTest('switching placement modes clears stale selected unit and building targe
   assertEqual(afterUnitPalette.selectedUnitType, 'ARCHER', 'Unit palette selection should update the active unit type.');
   assertEqual(afterUnitPalette.selectedUnitId, null, 'Unit palette selection should clear stale selected units.');
   assertEqual(afterUnitPalette.selectedBuildingId, null, 'Unit palette selection should clear stale selected buildings.');
+});
+
+runTest('formation film keeps actual losses, resolves ties early and never restores fallen units', () => {
+  const a = { id: 1, x: 0, y: 30, team: 'PLAYER', type: 'KNIGHT', hp: 70 } as const;
+  const b = { id: 2, x: 9, y: 5, team: 'ENEMY', type: 'GOBLIN', hp: 10 } as const;
+  const first = openFilm([a, b]);
+  const before = [{ ...a, x: 2 }, b];
+  const hit = [{ ...a, x: 3, hp: 60 }];
+  const one = cutFrame(first, before, hit, 120);
+  assertEqual(one.peak?.loss, 20, 'Simultaneous damage includes a defeated unit, capped by its HP');
+  assertEqual(one.peak?.hits[1].x, b.x, 'Defeat marker keeps the last known cell');
+  assertEqual(one.peak?.hits[0].x, 3, 'Survivor marker follows the unit');
+  const next = cutFrame(one, hit, [{ ...a, hp: 40 }, b], 240);
+  assertEqual(next.peak?.ms, 120, 'First peak wins a tie even with a reinforcement');
+  const end = closeFilm(cutFrame(next, [{ ...a, hp: 40 }, b], [b], 360), [b], 360);
+  assertEqual(end.closing?.units.length, 1, 'Only actual survivors are in the last image');
+  assertEqual(end.opening.units[0].x, 0, 'Opening frame stays immutable');
+  assertEqual(moments(end).length, 3, 'Coincident peak and finish share a single frame');
+  assertEqual(moments(end)[2].frame.hits.length, 1, 'Last-frame hit is still visible');
+  assertEqual(moments(closeFilm(openFilm([]), [], 0)).length, 0, 'Skip empty battles');
+  assertEqual(moments(closeFilm(openFilm([b]), [b], 120)).length, 2, 'No false hit on timeout');
 });
 
 console.log('[done] gameplay regression scenarios passed');

@@ -1,3 +1,4 @@
+import { drawRoundFilm } from './roundFilmView';
 import { GAME_CONFIG } from '../../core/config/gameConfig';
 import type { GameAction } from '../../core/game/actions';
 import type { BuildingType, GameState, RoundUnitSummary, UnitType, CellCoord } from '../../core/game/types';
@@ -103,6 +104,7 @@ export class GameScreen implements Screen {
   private readonly buildingTooltipText: Map<BuildingType, string> = new Map();
 
   private readonly roundResultOverlay: HTMLDivElement;
+  private readonly roundFilm = document.createElement('div');
   private readonly roundResultTitleEl: HTMLDivElement;
   private readonly roundResultSubtitleEl: HTMLDivElement;
   private readonly roundResultDamageWrap: HTMLDivElement;
@@ -608,6 +610,7 @@ export class GameScreen implements Screen {
     roundResultCard.appendChild(this.roundResultSubtitleEl);
     roundResultCard.appendChild(this.roundResultDamageWrap);
     roundResultCard.appendChild(this.roundResultTimerEl);
+    roundResultCard.appendChild(this.roundFilm);
     roundResultCard.appendChild(this.roundResultUnitsEl);
     roundResultCard.appendChild(roundResultActions);
     this.roundResultOverlay.appendChild(roundResultCard);
@@ -1067,6 +1070,9 @@ export class GameScreen implements Screen {
     this.roundResultDamageEnemyEl.textContent = this.formatHp(summary.playerDamage);
     this.roundResultDamagePlayerEl.textContent = this.formatHp(summary.enemyDamage);
 
+    this.tooltip.hide();
+    drawRoundFilm(this.roundFilm, this.store.getState().roundFilm);
+    this.roundFilm.parentElement?.scrollTo({ top: 0 });
     this.roundResultUnitsEl.innerHTML = '';
     this.roundResultUnitsEl.appendChild(
       this.buildRoundTeamColumn('Player Survivors', summary.playerUnits, summary.playerDamage, 'player')
