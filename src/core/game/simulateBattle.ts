@@ -50,6 +50,21 @@ const chebyshev = (a: { x: number; y: number }, b: { x: number; y: number }): nu
 
 const clamp = (value: number, min: number, max: number): number => Math.min(Math.max(value, min), max);
 
+const getUnitEngagementPoint = (
+  origin: { x: number; y: number },
+  unit: UnitState
+): { x: number; y: number } => {
+  const footprint = getUnitFootprint(unit.type);
+  const minX = unit.x + 0.5;
+  const maxX = unit.x + footprint.width - 0.5;
+  const minY = unit.y + 0.5;
+  const maxY = unit.y + footprint.height - 0.5;
+  return {
+    x: clamp(origin.x, minX, maxX),
+    y: clamp(origin.y, minY, maxY),
+  };
+};
+
 const getBuildingEngagementPoint = (
   unitCenter: { x: number; y: number },
   building: BuildingState
@@ -79,13 +94,15 @@ const pickNearestTarget = (
   const ignoreAggroRange = enemies.length === 0;
 
   for (const enemy of enemies) {
-    candidates.push({ kind: 'UNIT', id: enemy.id, center: getUnitCenter(enemy), unit: enemy });
+    const center = getUnitEngagementPoint(unitCenter, enemy);
+    candidates.push({ kind: 'UNIT', id: enemy.id, center, unit: enemy });
   }
 
   for (const building of enemyBuildings) {
     const stats = getBuildingStats(building.type, building.tier);
     const center = getBuildingEngagementPoint(unitCenter, building);
-    const dist = manhattan(unitCenter, center);
+    const attackerPoint = getUnitEngagementPoint(center, unit);
+    const dist = manhattan(attackerPoint, center);
     if (!ignoreAggroRange && dist > stats.aggroRange) continue;
     candidates.push({ kind: 'BUILDING', id: building.id, center, building });
   }
@@ -93,10 +110,10 @@ const pickNearestTarget = (
   if (candidates.length === 0) return null;
 
   let best = candidates[0];
-  let bestDist = manhattan(unitCenter, best.center);
+  let bestDist = manhattan(getUnitEngagementPoint(best.center, unit), best.center);
   for (let i = 1; i < candidates.length; i++) {
     const candidate = candidates[i];
-    const dist = manhattan(unitCenter, candidate.center);
+    const dist = manhattan(getUnitEngagementPoint(candidate.center, unit), candidate.center);
     if (dist < bestDist) {
       best = candidate;
       bestDist = dist;
@@ -245,10 +262,12 @@ export const stepBattle = (params: {
     if (!target) return;
 
     const blueprint = getUnitBlueprint(unit.type);
-    const unitCenter = getUnitCenter(unit);
     const targetCenter = target.center;
+    const attackerPoint = getUnitEngagementPoint(targetCenter, unit);
     const dist =
-      blueprint.attackDistance === 'CHEBYSHEV' ? chebyshev(unitCenter, targetCenter) : manhattan(unitCenter, targetCenter);
+      blueprint.attackDistance === 'CHEBYSHEV'
+        ? chebyshev(attackerPoint, targetCenter)
+        : manhattan(attackerPoint, targetCenter);
     const inRange = dist <= blueprint.attackRange;
     const canAttack = inRange && unit.attackCooldownMs === 0;
 
@@ -265,7 +284,8 @@ export const stepBattle = (params: {
         const aoeRadius = blueprint.aoeRadius ?? 0;
         if (aoeRadius > 0) {
           for (const enemy of enemies) {
-            if (chebyshev(getUnitCenter(enemy), targetCenter) > aoeRadius) continue;
+            const enemyPoint = getUnitEngagementPoint(targetCenter, enemy);
+            if (chebyshev(enemyPoint, targetCenter) > aoeRadius) continue;
             attacks.push({
               attackerId: unit.id,
               attackerKind: 'UNIT',
@@ -315,7 +335,7 @@ export const stepBattle = (params: {
     let bestTarget: UnitState | null = null;
     let bestDist = Number.POSITIVE_INFINITY;
     for (const enemy of enemies) {
-      const enemyCenter = getUnitCenter(enemy);
+      const enemyCenter = getUnitEngagementPoint(buildingCenter, enemy);
       const dist =
         attackStats.attackDistance === 'CHEBYSHEV'
           ? chebyshev(buildingCenter, enemyCenter)

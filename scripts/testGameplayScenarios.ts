@@ -6,6 +6,10 @@ import { createInitialGameState } from '../src/core/game/initialState';
 import { gameReducer } from '../src/core/game/reducer';
 import { stepBattle } from '../src/core/game/simulateBattle';
 import { createUnit } from '../src/core/game/unitCatalog';
+import { autoPrepPlayer, buildPlayerCells, buildPlayerRowBands, createRng, DEFAULT_AUTO_PREP_CONFIG } from '../src/core/ai/autoPrep';
+import type { GameAction } from '../src/core/game/actions';
+import { createGrid } from '../src/core/game/grid';
+import { Store } from '../src/core/state/Store';
 import type { CellCoord, DeploymentUnit, GameState } from '../src/core/game/types';
 
 const fail = (message: string): never => {
@@ -218,6 +222,135 @@ runTest('ranged units hold position when already in diagonal range but waiting o
     { x: knightAfterTick.x, y: knightAfterTick.y },
     { x: knight.x, y: knight.y },
     'Target unit should remain in place when its own move cooldown has not expired.'
+  );
+});
+
+runTest('melee units engage and damage adjacent 2x2 Golems instead of orbiting out of range', () => {
+  const initial = createInitialGameState();
+  const knight = createUnit({ id: 1, team: 'PLAYER', type: 'KNIGHT', x: 10, y: 12 });
+  const goblin = createUnit({ id: 2, team: 'PLAYER', type: 'GOBLIN', x: 9, y: 10 });
+  const golem = {
+    ...createUnit({ id: 99, team: 'ENEMY', type: 'GOLEM', x: 10, y: 10 }),
+    attackCooldownMs: 5000,
+    moveCooldownMs: 5000,
+  };
+
+  const result = stepBattle({
+    grid: initial.grid,
+    units: [knight, goblin, golem],
+    buildings: [],
+    deltaMs: 120,
+  });
+
+  const golemAfterTick = result.units.find(unit => unit.id === golem.id);
+  const knightAfterTick = result.units.find(unit => unit.id === knight.id);
+  const goblinAfterTick = result.units.find(unit => unit.id === goblin.id);
+
+  assertOk(golemAfterTick, 'Golem should survive the initial melee hit.');
+  assertEqual(
+    golemAfterTick!.hp,
+    golem.hp - 3,
+    'Adjacent Knight (2 ATK) and Goblin (1 ATK) should both land melee attacks on the 2x2 Golem.'
+  );
+  assertDeepEqual(
+    { x: knightAfterTick!.x, y: knightAfterTick!.y },
+    { x: knight.x, y: knight.y },
+    'Adjacent Knight should hold position after attacking the Golem.'
+  );
+  assertDeepEqual(
+    { x: goblinAfterTick!.x, y: goblinAfterTick!.y },
+    { x: goblin.x, y: goblin.y },
+    'Adjacent Goblin should hold position after attacking the Golem.'
+  );
+});
+
+runTest('player auto-prep takes a loan when broke and falls back to 1x1 units when multi-cell units cannot fit', () => {
+  const initial = createInitialGameState();
+  const brokeStore = new Store<GameState, GameAction>({ ...initial, gold: 1 }, gameReducer);
+  const playerCells = buildPlayerCells(initial.grid);
+  const playerBands = buildPlayerRowBands(initial.grid, playerCells);
+
+  autoPrepPlayer(brokeStore, playerCells, createRng(7), playerBands);
+
+  const afterBrokePrep = brokeStore.getState();
+  assertEqual(afterBrokePrep.loanUsedThisTurn, true, 'Auto-prep should take a loan when starting gold is below minimum unit cost.');
+  assertOk(afterBrokePrep.deployments.length > 0, 'Loan should allow auto-prep to place an opening unit.');
+
+  const narrowGrid = createGrid(5, 11, 2, 2);
+  const narrowCells = buildPlayerCells(narrowGrid);
+  const narrowBands = buildPlayerRowBands(narrowGrid, narrowCells);
+  const narrowState: GameState = {
+    ...initial,
+    grid: narrowGrid,
+    gold: 10,
+    unlockedUnits: {
+      KNIGHT: true,
+      GOBLIN: true,
+      ARCHER: false,
+      SNIPER: false,
+      MAGE: false,
+      GOLEM: true,
+    },
+  };
+
+  let placedInNarrowZone = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const store = new Store<GameState, GameAction>(narrowState, gameReducer);
+    autoPrepPlayer(store, narrowCells, createRng(seed), narrowBands, {
+      ...DEFAULT_AUTO_PREP_CONFIG,
+      loanChanceLowGold: 0,
+      loanChanceRandom: 0,
+    });
+    if (store.getState().deployments.length > 0) {
+      placedInNarrowZone += 1;
+    }
+  }
+  assertEqual(placedInNarrowZone, 12, 'Auto-prep should always filter out non-fitting multi-cell types instead of aborting.');
+});
+
+runTest('enemy spawner keeps enemy-zone front-line row bands after flank lanes unlock', () => {
+  const initial = createInitialGameState();
+  let enemyZoneKnights = 0;
+  let playerFlankKnights = 0;
+
+  for (let seed = 1; seed <= 25; seed++) {
+    const result = spawnEnemyUnits({
+      grid: initial.grid,
+      playerUnits: [],
+      buildings: [],
+      existingEnemyDeployments: [],
+      nextUnitId: 10,
+      rngSeed: seed,
+      turn: 2,
+      enemyGoldDebtNextTurn: 0,
+      enemyGold: 1,
+      enemyUnlockedUnits: {
+        KNIGHT: true,
+        GOBLIN: false,
+        ARCHER: false,
+        SNIPER: false,
+        MAGE: false,
+        GOLEM: false,
+      },
+      enemyPlacementSlots: 1,
+      enemyNextPlacementSlotCost: 2,
+    });
+
+    for (const deployment of result.enemyDeployments) {
+      if (deployment.type !== 'KNIGHT') continue;
+      const zone = initial.grid.cells[deployment.y]?.[deployment.x]?.zone;
+      if (zone === 'ENEMY') enemyZoneKnights += 1;
+      if (zone === 'PLAYER') playerFlankKnights += 1;
+    }
+  }
+
+  assertOk(
+    enemyZoneKnights > 0,
+    'Enemy front-line Knights must still deploy in the Enemy zone after flank lanes unlock on turn 2.'
+  );
+  assertOk(
+    playerFlankKnights > 0,
+    'Enemy front-line Knights should also remain able to use unlocked player flank lanes.'
   );
 });
 

@@ -186,6 +186,10 @@ export const spawnEnemyUnits = (params: {
   let maxEnemyY = Number.NEGATIVE_INFINITY;
   for (let y = 0; y < params.grid.rows; y++) {
     for (let x = 0; x < params.grid.cols; x++) {
+      if (params.grid.cells[y]?.[x]?.zone === 'ENEMY') {
+        minEnemyY = Math.min(minEnemyY, y);
+        maxEnemyY = Math.max(maxEnemyY, y);
+      }
       if (
         !isEnemyDeployableCell(
           params.grid,
@@ -198,8 +202,6 @@ export const spawnEnemyUnits = (params: {
         continue;
       if (occupied.has(keyOf(x, y))) continue;
       openEnemyCells.push({ x, y });
-      minEnemyY = Math.min(minEnemyY, y);
-      maxEnemyY = Math.max(maxEnemyY, y);
     }
   }
   const openCellCount = openEnemyCells.length;

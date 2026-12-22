@@ -148,9 +148,23 @@ const incrementalCost = (state: GameState, unitType: UnitType): number => {
   return blueprint.placementCost + (state.unlockedUnits[unitType] ? 0 : blueprint.unlockCost);
 };
 
+const hasValidPlayerAnchor = (state: GameState, cells: readonly CellCoord[], unitType: UnitType): boolean =>
+  cells.some(cell => isAnchorValidForPlayer(state, unitType, cell));
+
 const getOpenPlayerCellCount = (state: GameState, cells: CellCoord[]): number => {
   let count = 0;
   for (const cell of cells) {
+    if (
+      !isPlayerDeployableCell(
+        state.grid,
+        cell,
+        state.turn,
+        GAME_CONFIG.flankColsPerSide,
+        GAME_CONFIG.flankUnlockTurn
+      )
+    ) {
+      continue;
+    }
     if (!state.deployments.some(d => isCellInUnitFootprint(d, cell)) && !state.buildings.some(b => isCellInBuildingFootprint(b, cell))) {
       count += 1;
     }
@@ -158,8 +172,10 @@ const getOpenPlayerCellCount = (state: GameState, cells: CellCoord[]): number =>
   return count;
 };
 
-const canAffordAny = (state: GameState): boolean =>
-  getAllUnitTypes().some(unitType => incrementalCost(state, unitType) <= state.gold);
+const getAffordableTypesWithAnchors = (state: GameState, cells: readonly CellCoord[]): UnitType[] =>
+  getAllUnitTypes().filter(
+    unitType => incrementalCost(state, unitType) <= state.gold && hasValidPlayerAnchor(state, cells, unitType)
+  );
 
 const pickWeightedType = (weights: Record<UnitType, number>, choices: UnitType[], rand: () => number): UnitType => {
   let total = 0;
@@ -259,15 +275,33 @@ export const autoPrepPlayer = (
   if ((initial.phase !== 'DEPLOYMENT' && initial.phase !== 'INTERMISSION') || initial.matchResult) return;
 
   const openCellCount = getOpenPlayerCellCount(initial, cells);
-  const minCostAtStart = getAllUnitTypes().reduce(
+  if (openCellCount <= 0) return;
+
+  const placeableTypesAtStart = getAllUnitTypes().filter(unitType => hasValidPlayerAnchor(initial, cells, unitType));
+  if (placeableTypesAtStart.length === 0) return;
+
+  const minCostAtStart = placeableTypesAtStart.reduce(
     (min, unitType) => Math.min(min, incrementalCost(initial, unitType)),
     Number.POSITIVE_INFINITY
   );
-  const maxByGold = Math.floor(initial.gold / Math.max(1, minCostAtStart));
-  const baseLimit = Math.max(1, Math.floor(initial.turn * config.placementGrowth));
+
+  const placementsLeftAtStart = initial.placementSlots - initial.placementsUsedThisTurn;
+  if (!initial.loanUsedThisTurn && placementsLeftAtStart > 0) {
+    const shouldTakeLoan =
+      initial.gold < minCostAtStart ||
+      (initial.gold < minCostAtStart * 2 && rand() < config.loanChanceLowGold) ||
+      rand() < config.loanChanceRandom;
+    if (shouldTakeLoan) {
+      store.dispatch({ type: 'TAKE_LOAN' });
+    }
+  }
+
+  const startState = store.getState();
+  const maxByGold = Math.floor(startState.gold / Math.max(1, minCostAtStart));
+  const baseLimit = Math.max(1, Math.floor(startState.turn * config.placementGrowth));
   const jitter = rand() < config.placementJitterChance ? config.placementJitterMax : 0;
   const placementTarget = Math.min(openCellCount, maxByGold, baseLimit + jitter);
-  let placementsBudget = Math.max(0, placementTarget - initial.placementsUsedThisTurn);
+  let placementsBudget = Math.max(0, placementTarget - startState.placementsUsedThisTurn);
   if (placementsBudget <= 0) return;
 
   let guard = config.maxSteps;
@@ -276,8 +310,11 @@ export const autoPrepPlayer = (
     if ((state.phase !== 'DEPLOYMENT' && state.phase !== 'INTERMISSION') || state.matchResult) return;
     if (placementsBudget <= 0) return;
 
+    const placeableTypes = getAllUnitTypes().filter(unitType => hasValidPlayerAnchor(state, cells, unitType));
+    if (placeableTypes.length === 0) return;
+
     const placementsLeft = state.placementSlots - state.placementsUsedThisTurn;
-    const minCost = getAllUnitTypes().reduce(
+    const minCost = placeableTypes.reduce(
       (min, unitType) => Math.min(min, incrementalCost(state, unitType)),
       Number.POSITIVE_INFINITY
     );
@@ -296,19 +333,11 @@ export const autoPrepPlayer = (
     }
 
     if (!state.loanUsedThisTurn && state.gold < minCost) {
-      const shouldTakeLoan =
-        state.gold < minCost ||
-        (state.gold < minCost * 2 && rand() < config.loanChanceLowGold) ||
-        rand() < config.loanChanceRandom;
-      if (shouldTakeLoan) {
-        store.dispatch({ type: 'TAKE_LOAN' });
-        continue;
-      }
+      store.dispatch({ type: 'TAKE_LOAN' });
+      continue;
     }
 
-    if (!canAffordAny(state)) return;
-
-    const affordable = getAllUnitTypes().filter(unitType => incrementalCost(state, unitType) <= state.gold);
+    const affordable = getAffordableTypesWithAnchors(state, cells);
     if (affordable.length === 0) return;
     const weights = buildWeights(state, rand);
     const unitType = pickWeightedType(weights, affordable, rand);
