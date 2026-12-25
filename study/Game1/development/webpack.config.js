@@ -1,10 +1,10 @@
 const path = require('path');
-const HtmlWebpackPlugin = require('html-webpack-plugin');
 
 module.exports = {
   mode: 'development',
-  entry: './src/index.ts',
+  entry: './src/index.html',
   module: {
+    parser: { html: { chunkName: 'bundle' } },
     rules: [
       {
         test: /\.tsx?$/,
@@ -18,13 +18,9 @@ module.exports = {
   },
   output: {
     filename: 'bundle.js',
+    htmlFilename: 'index.html',
     path: path.resolve(__dirname, 'dist'),
   },
-  plugins: [
-    new HtmlWebpackPlugin({
-      template: './src/index.html',
-    }),
-  ],
   devServer: {
     static: {
       directory: path.join(__dirname, 'dist'),
