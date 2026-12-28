@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from '../config/gameConfig';
+import { openFilm, closeFilm, cutFrame } from './roundFilm';
 import type { GameAction } from './actions';
 import { createGrid, getCellZone, isEnemyFlankCell, isInBounds, isPlayerDeployableCell, isPlayerFlankCell } from './grid';
 import { createInitialGameState } from './initialState';
@@ -356,6 +357,7 @@ const skipBattleWithoutUnits = (state: GameState): GameState => {
 
   const nextState = {
     ...state,
+    roundFilm: undefined,
     enemyDeployments,
     nextUnitId,
     rngSeed: nextSeed,
@@ -413,6 +415,7 @@ const startBattleFromCurrentDeployments = (state: GameState): GameState => {
     ...state,
     phase: 'BATTLE',
     units: [...playerUnits, ...enemyUnits],
+    roundFilm: openFilm([...playerUnits, ...enemyUnits]),
     buildings,
     nextUnitId,
     rngSeed: nextSeed,
@@ -514,6 +517,7 @@ const getBuildingGoldIncome = (buildings: readonly GameState['buildings'][number
   }, 0);
 
 const endBattle = (state: GameState, params: { units: readonly UnitState[]; battleTimeMs: number; timedOut: boolean }): GameState => {
+  const roundFilm = state.roundFilm && closeFilm(state.roundFilm, params.units, params.battleTimeMs);
   const playerCombatants = countCombatants(params.units, state.buildings, 'PLAYER');
   const enemyCombatants = countCombatants(params.units, state.buildings, 'ENEMY');
 
@@ -569,6 +573,7 @@ const endBattle = (state: GameState, params: { units: readonly UnitState[]; batt
       enemyPlacementSlots: 1,
       enemyNextPlacementSlotCost: 2,
       lastRoundSummary,
+      roundFilm,
       message:
         winner === 'DRAW'
           ? { kind: 'success', text: 'Game over: draw.' }
@@ -609,6 +614,7 @@ const endBattle = (state: GameState, params: { units: readonly UnitState[]; batt
     enemyPlacementSlots: 1,
     enemyNextPlacementSlotCost: 2,
     lastRoundSummary,
+    roundFilm,
     message: {
       kind: 'info',
       text: `Prep: dealt ${formatHpValue(playerDamage)}, took ${formatHpValue(enemyDamage)}. Battle starts in ${Math.ceil(
@@ -1118,8 +1124,9 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
         enemyCombatants === 0 ||
         battleTimeMs >= GAME_CONFIG.battleMaxTimeMs;
 
+      const roundFilm = cutFrame(state.roundFilm ?? openFilm(state.units), spawnResult.units, units, battleTimeMs);
       if (battleDone) {
-        return endBattle({ ...state, deployments, enemyDeployments, sfxEvents, sfxEventId, buildings, nextUnitId: spawnResult.nextUnitId }, {
+        return endBattle({ ...state, roundFilm, deployments, enemyDeployments, sfxEvents, sfxEventId, buildings, nextUnitId: spawnResult.nextUnitId }, {
           units,
           battleTimeMs,
           timedOut: battleTimeMs >= GAME_CONFIG.battleMaxTimeMs,
@@ -1131,6 +1138,7 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
         units,
         buildings,
         battleTimeMs,
+        roundFilm,
         deployments,
         enemyDeployments,
         sfxEvents,

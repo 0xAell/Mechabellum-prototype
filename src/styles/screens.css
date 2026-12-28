@@ -629,6 +629,10 @@
 
 .round-result__card {
   width: min(860px, 94vw);
+  max-height: min(94dvh, 100%);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
   border-radius: 18px;
   border: 1px solid var(--round-accent);
   background: rgba(20, 24, 30, 0.92);
@@ -914,4 +918,46 @@
   .game__sidebar {
     max-height: 34vh;
   }
+}
+
+.round-result__card > * { flex: none; }
+.formation:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 32%) 1fr;
+  align-items: center;
+  gap: 16px;
+  text-align: left;
+  border: 1px solid #8595b637;
+  background: #111923;
+  padding: 10px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.formation canvas { width: 100%; border-radius: 6px; display: block; }
+.formation__cues, .formation [aria-live] { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 8px; }
+.formation button {
+  color: #dee5ef;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.3;
+  min-height: 36px;
+  background: #202f41;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 6px 9px;
+  font-variant-numeric: tabular-nums;
+}
+.formation .formation__zoom { float: right; min-height: 29px; font-size: 12px; padding: 4px 8px; }
+.formation .formation__zoom[aria-pressed="true"] { background: #293b4f; color: #bcdcff; border-color: #55789f; }
+.formation strong { line-height: 29px; }
+.formation button:hover { border-color: #99acc8; }
+.formation button[aria-pressed="true"] { background: #ffda80; color: #211c19; }
+.formation span:first-child { color: #62f2ca; margin-right: 8px; }
+.formation span:last-child { color: #ff9399; }
+.formation small { color: #b3c0d3; }
+@media (max-width: 640px) {
+  .formation:not([hidden]) { grid-template-columns: 1fr; gap: 8px; }
+  .formation canvas { max-width: 250px; justify-self: center; }
+  .round-result__card { padding: 12px; }
 }

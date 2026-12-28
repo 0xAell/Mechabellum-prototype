@@ -13,6 +13,7 @@ The [change log](CHANGELOG.md) follows the experiment through `0.0.41`. The Type
 ## Features
 
 - Grid-based autobattler combat with a prep-to-battle round loop
+- Formation review at the end of a round. Jump to first contact, peak troop HP loss or the final positions. Turn off Auto zoom to see the whole field.
 - Persistent player deployment between rounds
 - Unit unlocks, XP gain, and upgrade progression
 - Buildings such as income and spawn structures
@@ -47,6 +48,8 @@ npm test
 This covers the enemy mirror-avoidance flow, AI loan opening behavior, building slot rules, and diagonal in-range cooldown holds.
 
 ## Simulation Scripts
+
+[Jillclimb replay · First-round formations](tools/jillclimb/README.md)
 
 Run a match or let two computer players face each other.
 
