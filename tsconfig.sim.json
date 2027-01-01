@@ -6,7 +6,7 @@
     "lib": ["ES2022", "DOM"],
     "strict": true,
     "skipLibCheck": true,
-    "outDir": ".sim-dist",
+    "outDir": "sim/dist",
     "rootDir": "."
   },
   "include": ["src/core/config/**/*.ts", "src/core/game/**/*.ts", "src/core/state/**/*.ts", "src/core/ai/**/*.ts", "scripts/**/*.ts"]

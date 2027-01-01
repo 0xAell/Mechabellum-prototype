@@ -1,76 +1,34 @@
 # Ashen Hallow · Early prototype
 
-[**Play Ashen Hallow**](https://0xaell.github.io/Ashen-Hallow/) · [Current source](https://github.com/0xAell/Ashen-Hallow) · [Try the original prototype](https://mechabellum-prototype.web.app)
+[**Try the prototype**](https://mechabellum-prototype.web.app) · [Play Ashen Hallow](https://0xaell.github.io/Ashen-Hallow/) · [Current source](https://github.com/0xAell/Ashen-Hallow)
 
 Before Ashen Hallow had its eclipse, there was a smaller question. If the troops you placed last round stay on the field, where should the next recruit go?
 
-This independent browser experiment took inspiration from *Mechabellum*. Set up a formation, let the fight play out, then spend the next round’s income on reinforcements, upgrades or buildings. [Ashen Hallow](https://github.com/0xAell/Ashen-Hallow) developed that idea into a campaign with veterans and shareable challenges.
+This independent browser experiment took inspiration from *Mechabellum*. Place a unit, press **Ready** and watch the fight. When the field resets, your formation stays. Spend the next round’s income on reinforcements, upgrades or buildings.
 
-## Inside the prototype
+[The change log](CHANGELOG.md) follows that idea through `0.0.41`. [Ashen Hallow](https://github.com/0xAell/Ashen-Hallow) carries it into a campaign with veterans and shareable challenges.
 
-The [change log](CHANGELOG.md) follows the experiment through `0.0.41`. The TypeScript simulation can run without a browser, so a change to enemy placement or a building rule can be checked separately from the presentation.
+## One square too far
 
-## Features
+An archer at `(4, 10)` can already hit a knight at `(5, 9)`. The archer needs another 600 ms to shoot. Should it take a step?
 
-- Grid-based autobattler combat with a prep-to-battle round loop
-- Persistent player deployment between rounds
-- Unit unlocks, XP gain, and upgrade progression
-- Buildings such as income and spawn structures
-- AI-controlled enemy deployments and a mobile AI showcase mode
-- Audio controls with music and battle SFX
-- Versioned snapshots and changelog tracking for prototype evolution
-- Firebase-ready hosting pipeline for static deployment
+[One of the regression tests](scripts/testGameplayScenarios.ts) advances the fight by 100 ms and checks that the archer holds its ground. [The battle simulation](src/core/game/simulateBattle.ts) runs without a browser, so a single bad step can be caught without replaying the match.
 
 ## Run locally
 
-Use Node.js 22.12 or newer and npm.
+Use Node.js 22.12 or newer. Open the local address Vite prints.
 
-```bash
+```sh
 npm ci
 npm run dev
 ```
 
-### Production build
+| Command | What it runs |
+| --- | --- |
+| `npm test` | Browser build and eight deterministic gameplay checks |
+| `npm run test:sim` | Gameplay checks alone |
+| `npm run sim` | A match in the terminal |
+| `npm run sim:ai` | Two computer opponents playing each other |
+| `npm run build:hosting` | A local static build in `hosting/` |
 
-```bash
-npm run build
-```
-
-## Regression Tests
-
-Build the project and run the deterministic gameplay checks.
-
-```bash
-npm test
-```
-
-This covers the enemy mirror-avoidance flow, AI loan opening behavior, building slot rules, and diagonal in-range cooldown holds.
-
-## Simulation Scripts
-
-Run a match or let two computer players face each other.
-
-```bash
-npm run sim
-npm run sim:ai
-```
-
-## Deployment
-
-Firebase deploy output is generated into `hosting/`.
-
-```bash
-npm run build:hosting
-npx firebase login
-npx firebase deploy --only hosting --project mechabellum-prototype
-```
-
-The original Firebase deployment keeps its project ID on [web.app](https://mechabellum-prototype.web.app) and [firebaseapp.com](https://mechabellum-prototype.firebaseapp.com).
-
-## Project Structure
-
-- `src/` application source
-- `public/` static assets copied into builds
-- `scripts/` build and simulation utilities
-- `study/` reference material and research notes
-- `hosting/` generated Firebase deploy output
+The browser uses ES modules. [A separate package scope](sim/package.json) lets Node run the CommonJS simulation output in `sim/dist/`.

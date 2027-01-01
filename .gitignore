@@ -13,7 +13,6 @@ dist-ssr
 hosting
 *.local
 .sim-dist/
-!.sim-dist/package.json
 
 # Editor directories and files
 .vscode/*
